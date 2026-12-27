@@ -1,0 +1,16 @@
+{
+  "name": "Jackson iPhones - Gestão",
+  "short_name": "Jackson iPhones",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050b14",
+  "theme_color": "#050b14",
+  "icons": [
+    {
+      "src": "icone-app.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

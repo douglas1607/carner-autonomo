@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jackson iPhones - Gestão de Carnês & Vendas</title>
+    
+    <!-- Configurações PWA / Ícone na Tela Inicial -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#050b14">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jackson iPhones">
+    <link rel="apple-touch-icon" href="icone-app.png">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#ecfeff',
+                            500: '#06b6d4',
+                            600: '#0891b2',
+                            700: '#0e7490',
+                            cyan: '#00f2fe',
+                            blue: '#4facfe',
+                            whatsapp: '#25D366',
+                        },
+                        dark: {
+                            bg: '#050b14',
+                            card: '#0c1628',
+                            border: '#172a45',
+                            input: '#0f1d32'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Estilos Personalizados -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="pagina-principal">
+
+    <!-- TOP HEADER -->
+    <header class="header-topo">
+        <div class="header-container">
+            <div class="header-brand">
+                <div class="header-logo-icon">
+                    <i class="fa-brands fa-apple"></i>
+                </div>
+                <div>
+                    <h1 class="header-title">Jackson <span>Iphones</span></h1>
+                    <p class="header-subtitle">Vendas & Assistência Premium</p>
+                </div>
+            </div>
+
+            <div>
+                <button onclick="scrollToSection('nova-venda')" class="btn-nova-venda">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Nova Venda</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="conteudo-principal">
+
+        <!-- DASHBOARD CARDS -->
+        <section class="dashboard-grid">
+            <div class="card-estatistica">
+                <div class="card-flex-row">
+                    <div>
+                        <p class="card-label">Vencimentos de Hoje</p>
+                        <h3 class="card-valor" id="stat-vencem-hoje">0 Parcelas</h3>
+                        <p class="card-sub-info text-cyan">
+                            <i class="fa-solid fa-clock"></i> Cobranças do dia
+                        </p>
+                    </div>
+                    <div class="card-icone-box icone-amarelo">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-estatistica">
+                <div class="card-flex-row">
+                    <div>
+                        <p class="card-label">A Receber Este Mês</p>
+                        <h3 class="card-valor" id="stat-total-mes">R$ 0,00</h3>
+                        <p class="card-sub-info">
+                            <span class="text-cyan font-semibold" id="stat-pago-mes">R$ 0,00</span> já recebidos
+                        </p>
+                    </div>
+                    <div class="card-icone-box icone-cyan">
+                        <i class="fa-solid fa-wallet"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-estatistica">
+                <div class="card-flex-row">
+                    <div>
+                        <p class="card-label">Carnês Ativos</p>
+                        <h3 class="card-valor" id="stat-carnes-ativos">0 Clientes</h3>
+                        <p class="card-sub-info mt-1">Contratos em andamento</p>
+                    </div>
+                    <div class="card-icone-box icone-azul">
+                        <i class="fa-solid fa-file-contract"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEÇÃO NOVA VENDA + SIMULADOR -->
+        <section id="nova-venda" class="secao-venda-grid">
+            
+            <!-- FORMULÁRIO -->
+            <div class="bloco-formulario">
+                <div class="bloco-header">
+                    <div class="bloco-titulo-area">
+                        <div class="bloco-icone-agua">
+                            <i class="fa-solid fa-file-signature"></i>
+                        </div>
+                        <div>
+                            <h2 class="bloco-titulo">Nova Venda / Cadastro de Carnê</h2>
+                            <p class="bloco-desc">Preencha os dados para gerar o carnê inteligente.</p>
+                        </div>
+                    </div>
+                    <span class="passo-badge">Passo 1</span>
+                </div>
+
+                <form id="form-venda" onsubmit="salvarVenda(event)" class="form-grid-espacamento">
+                    <div>
+                        <div class="form-secao-titulo">
+                            <i class="fa-solid fa-user"></i> Informações do Cliente
+                        </div>
+                        <div class="form-dupla-col">
+                            <div>
+                                <label class="form-label">Nome Completo *</label>
+                                <input type="text" id="cli-nome" required placeholder="Ex: Carlos Silva" class="form-input">
+                            </div>
+                            <div>
+                                <label class="form-label">WhatsApp / Telefone (com DDD) *</label>
+                                <input type="tel" id="cli-phone" required placeholder="(85) 99876-5432" class="form-input">
+                            </div>
+                        </div>
+                        <div class="form-dupla-col mt-3">
+                            <div>
+                                <label class="form-label">CPF (Opcional)</label>
+                                <input type="text" id="cli-cpf" placeholder="000.000.000-00" class="form-input">
+                            </div>
+                            <div>
+                                <label class="form-label">Endereço / Cidade</label>
+                                <input type="text" id="cli-endereco" placeholder="Ex: Centro, Fortaleza" class="form-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="form-divisor">
+
+                    <div>
+                        <div class="form-secao-titulo">
+                            <i class="fa-solid fa-mobile-screen-button"></i> Aparelho Vendido
+                        </div>
+                        <div class="form-dupla-col">
+                            <div>
+                                <label class="form-label">Modelo do iPhone *</label>
+                                <select id="prod-modelo" required class="form-input">
+                                    <option value="">Selecione o Modelo...</option>
+                                    <option value="iPhone 11 64GB">iPhone 11 64GB</option>
+                                    <option value="iPhone 12 128GB">iPhone 12 128GB</option>
+                                    <option value="iPhone 13 128GB">iPhone 13 128GB</option>
+                                    <option value="iPhone 13 Pro Max 256GB">iPhone 13 Pro Max 256GB</option>
+                                    <option value="iPhone 14 Pro 128GB">iPhone 14 Pro 128GB</option>
+                                    <option value="iPhone 15 128GB">iPhone 15 128GB</option>
+                                    <option value="iPhone 15 Pro Max 256GB">iPhone 15 Pro Max 256GB</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">ID do Celular / IMEI / Série *</label>
+                                <input type="text" id="prod-imei" required placeholder="Ex: 356789101112131" class="form-input font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="form-divisor">
+
+                    <div>
+                        <div class="form-secao-titulo">
+                            <i class="fa-solid fa-hand-holding-dollar"></i> Condições de Pagamento
+                        </div>
+                        <div class="form-tria-col">
+                            <div>
+                                <label class="form-label">Total Venda (R$) *</label>
+                                <input type="number" id="venda-total" required min="1" step="0.01" placeholder="4500.00" oninput="calcularRestante()" class="form-input font-semibold">
+                            </div>
+                            <div>
+                                <label class="form-label">Entrada (R$)</label>
+                                <input type="number" id="venda-entrada" min="0" step="0.01" placeholder="500.00" oninput="calcularRestante()" class="form-input">
+                            </div>
+                            <div>
+                                <label class="form-label">Valor Troca (R$)</label>
+                                <input type="number" id="venda-troca-val" min="0" step="0.01" placeholder="1000.00" oninput="calcularRestante()" class="form-input">
+                            </div>
+                        </div>
+                        <div class="form-dupla-col mt-3">
+                            <div>
+                                <label class="form-label">Detalhes Celular Troca</label>
+                                <input type="text" id="venda-troca-desc" placeholder="Ex: iPhone X com tela trincada" class="form-input">
+                            </div>
+                            <div>
+                                <label class="form-label">Saldo a Parcelar (R$)</label>
+                                <input type="number" id="venda-saldo" readonly class="form-input input-readonly">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="form-divisor">
+
+                    <div>
+                        <div class="form-secao-titulo">
+                            <i class="fa-solid fa-calendar-days"></i> Regras das Parcelas
+                        </div>
+                        <div class="form-tria-col">
+                            <div>
+                                <label class="form-label">Parcelas *</label>
+                                <select id="venda-qtd-parcelas" onchange="atualizarSimulacao()" class="form-input">
+                                    <option value="6">6x</option>
+                                    <option value="10">10x</option>
+                                    <option value="12" selected>12x</option>
+                                    <option value="15">15x</option>
+                                    <option value="20">20x</option>
+                                    <option value="24">24x</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">Frequência *</label>
+                                <select id="venda-frequencia" onchange="atualizarSimulacao()" class="form-input">
+                                    <option value="mensal_1">1x por Mês</option>
+                                    <option value="quinzenal_2">2x por Mês (Quinzenal)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">1ª Parcela *</label>
+                                <input type="date" id="venda-data-inicio" onchange="atualizarSimulacao()" required class="form-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" class="btn-submit-venda">
+                            <i class="fa-solid fa-check-circle"></i>
+                            <span>Confirmar Venda e Ativar Carnê</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- SIMULADOR AO VIVO -->
+            <div class="bloco-simulador">
+                <div class="bloco-header">
+                    <div class="bloco-titulo-area">
+                        <i class="fa-solid fa-calculator text-cyan"></i>
+                        <h3 class="bloco-titulo text-base">Simulador do Carnê</h3>
+                    </div>
+                    <span class="simulador-badge">Tempo Real</span>
+                </div>
+
+                <div class="simulador-resumo-box">
+                    <div class="simulador-linha">
+                        <span>Valor Final Financiado:</span>
+                        <strong class="text-white text-sm" id="simu-saldo">R$ 0,00</strong>
+                    </div>
+                    <div class="simulador-linha">
+                        <span>Valor por Parcela:</span>
+                        <strong class="text-cyan text-base" id="simu-valor-parcela">12x de R$ 0,00</strong>
+                    </div>
+                </div>
+
+                <div class="cronograma-titulo">Cronograma de Vencimentos:</div>
+                <div class="cronograma-lista" id="simu-lista-parcelas">
+                    <div class="text-slate-500 text-xs italic py-4 text-center">Informe o valor total para gerar a simulação.</div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- TABELA DE CARNÊS ATIVOS -->
+        <section class="bloco-tabela-secao">
+            <div class="tabela-topo-flex">
+                <div>
+                    <h2 class="tabela-titulo">
+                        <i class="fa-solid fa-list-check text-cyan"></i>
+                        Carnês Ativos & Cobranças
+                    </h2>
+                    <p class="tabela-desc">Acompanhe pagamentos, baixe parcelas e envie notificações via WhatsApp.</p>
+                </div>
+
+                <div class="tabela-filtros-area">
+                    <div class="relative flex-grow sm:flex-grow-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-xs text-slate-500"></i>
+                        <input type="text" id="busca-cliente" onkeyup="filtrarTabela()" placeholder="Buscar cliente, IMEI..." class="tabela-busca-input">
+                    </div>
+                    <select id="filtro-status" onchange="filtrarTabela()" class="tabela-select-filtro">
+                        <option value="todos">Todos os Status</option>
+                        <option value="hoje">Vence Hoje</option>
+                        <option value="atrasado">Atrasados</option>
+                        <option value="em_dia">Em Dia</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto -mx-5 sm:mx-0 px-5 sm:px-0">
+                <table class="tabela-estilo">
+                    <thead>
+                        <tr class="tabela-th-tr">
+                            <th class="pb-3 font-semibold">Cliente / Contato</th>
+                            <th class="pb-3 font-semibold">iPhone & ID/IMEI</th>
+                            <th class="pb-3 font-semibold">Parcelas / Plano</th>
+                            <th class="pb-3 font-semibold">Próx. Vencimento</th>
+                            <th class="pb-3 font-semibold">Status</th>
+                            <th class="pb-3 font-semibold text-right">Ações & WhatsApp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-carnes-body" class="divide-y divide-dark-border/50">
+                        <tr>
+                            <td colspan="6" class="text-center py-6 text-slate-500 italic">
+                                Nenhum carnê cadastrado no momento. Cadastre uma nova venda acima.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL DE PRÉ-VISUALIZAÇÃO DO WHATSAPP MANUAL -->
+    <div id="modal-whatsapp" class="modal-overlay">
+        <div class="modal-card">
+            <button onclick="fecharModal()" class="modal-fechar-btn">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 rounded-full bg-brand-whatsapp/20 text-brand-whatsapp flex items-center justify-center text-xl">
+                    <i class="fa-brands fa-whatsapp"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-white text-sm sm:text-base">Jackson Iphones - Lembrete de Parcela</h3>
+                    <p class="text-[11px] sm:text-xs text-slate-400">Pré-visualização da Mensagem de Cobrança</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 text-xs text-slate-300">
+                <div class="flex justify-between mb-1">
+                    <span class="text-slate-400">Destinatário:</span>
+                    <strong class="text-white" id="modal-cliente-nome">-</strong>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Número WhatsApp:</span>
+                    <strong class="text-cyan font-mono" id="modal-cliente-phone">-</strong>
+                </div>
+            </div>
+
+            <div class="modal-whatsapp-preview">
+                <div class="whatsapp-bg-pattern"></div>
+                <div class="whatsapp-balao">
+                    <div class="whatsapp-balao-titulo">
+                        <span>Jackson Iphones (Oficial)</span>
+                        <i class="fa-solid fa-check-double text-cyan text-[10px]"></i>
+                    </div>
+                    <p id="modal-mensagem-texto" class="whitespace-pre-line"></p>
+                    <div class="whatsapp-balao-hora" id="modal-mensagem-hora">10:00</div>
+                </div>
+            </div>
+
+            <div class="modal-botoes-area">
+                <button onclick="fecharModal()" class="modal-btn-cancelar">
+                    Cancelar
+                </button>
+                <button onclick="abrirWhatsAppManual()" class="modal-btn-disparar">
+                    <i class="fa-brands fa-whatsapp"></i>
+                    <span>Abrir no WhatsApp</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="footer-estilo">
+        <div class="footer-flex-msg">
+            <i class="fa-brands fa-whatsapp text-lg"></i>
+            <span>Sistema inteligente de gestão de carnês e cobranças manuais.</span>
+        </div>
+        <p class="footer-copyright">Jackson Iphones - Sistema de Gestão Inteligente ©️ 2026</p>
+    </footer>
+
+    <!-- Arquivo de Script -->
+    <script src="script.js"></script>
+</body>
+</html>
