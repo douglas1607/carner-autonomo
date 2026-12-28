@@ -6,6 +6,7 @@
     <title>Jackson iPhones - Gestão de Carnês & Vendas</title>
     
     <!-- Configurações PWA / Ícone na Tela Inicial -->
+    <link rel="icon" type="image/png" href="icone-app.png">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#050b14">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -298,7 +299,7 @@
 
         </section>
 
-        <!-- TABELA DE CARNÊS ATIVOS -->
+        <!-- TABELA DE CARNÊS ATIVOS & HISTÓRICO -->
         <section class="bloco-tabela-secao">
             <div class="tabela-topo-flex">
                 <div>
@@ -306,7 +307,7 @@
                         <i class="fa-solid fa-list-check text-cyan"></i>
                         Carnês Ativos & Cobranças
                     </h2>
-                    <p class="tabela-desc">Acompanhe pagamentos, baixe parcelas e envie notificações via WhatsApp.</p>
+                    <p class="tabela-desc">Acompanhe pagamentos, baixe parcelas, consulte quitados e faça backup em JSON.</p>
                 </div>
 
                 <div class="tabela-filtros-area">
@@ -319,7 +320,36 @@
                         <option value="hoje">Vence Hoje</option>
                         <option value="atrasado">Atrasados</option>
                         <option value="em_dia">Em Dia</option>
+                        <option value="quitado">Quitados</option>
                     </select>
+                </div>
+            </div>
+
+            <!-- BARRA DE ABAS E BACKUP JSON -->
+            <div class="barra-backup-historico">
+                <div class="grupo-abas-tabela">
+                    <button type="button" id="btn-aba-ativos" onclick="alternarAbaTabela('ativos')" class="btn-aba-tabela ativa">
+                        <i class="fa-solid fa-file-contract"></i>
+                        <span>Ativos</span>
+                        <span id="badge-qtd-ativos" class="badge-contagem">0</span>
+                    </button>
+                    <button type="button" id="btn-aba-historico" onclick="alternarAbaTabela('historico')" class="btn-aba-tabela">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>Histórico (Quitados)</span>
+                        <span id="badge-qtd-historico" class="badge-contagem">0</span>
+                    </button>
+                </div>
+
+                <div class="grupo-acoes-backup">
+                    <button type="button" id="btn-exportar-json" onclick="exportarBackupJSON()" class="btn-backup-acao exportar">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Exportar JSON</span>
+                    </button>
+                    <label for="input-importar-json" id="btn-importar-json" class="btn-backup-acao importar">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Importar JSON</span>
+                    </label>
+                    <input type="file" id="input-importar-json" accept="application/json,.json" class="hidden" onchange="importarBackupJSON(event)">
                 </div>
             </div>
 

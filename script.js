@@ -1,5 +1,10 @@
 // BD Em Memória (Inicializado do localStorage)
-let carnes = JSON.parse(localStorage.getItem('jackson_carnes')) || [];
+const STORAGE_KEY_CARNES = 'jackson_carnes';
+const STORAGE_KEY_HISTORICO = 'jackson_carnes_historico';
+
+let carnes = JSON.parse(localStorage.getItem(STORAGE_KEY_CARNES)) || [];
+let historicoCarnes = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORICO)) || [];
+let abaTabelaAtual = 'ativos'; // 'ativos' | 'historico'
 
 let clienteSelecionadoParaNotificacao = null;
 
@@ -9,11 +14,116 @@ window.onload = function() {
     if (inputData) {
         inputData.value = new Date().toISOString().split('T')[0];
     }
-    
+
+    sincronizarEstadoAbas();
     calcularRestante();
     atualizarSimulacao();
     renderizarTabela();
 };
+
+function salvarEstadoLocal() {
+    localStorage.setItem(STORAGE_KEY_CARNES, JSON.stringify(carnes));
+    localStorage.setItem(STORAGE_KEY_HISTORICO, JSON.stringify(historicoCarnes));
+}
+
+function sincronizarEstadoAbas() {
+    const btnAtivos = document.getElementById('btn-aba-ativos');
+    const btnHist = document.getElementById('btn-aba-historico');
+    const badgeAtivos = document.getElementById('badge-qtd-ativos');
+    const badgeHist = document.getElementById('badge-qtd-historico');
+
+    if (badgeAtivos) badgeAtivos.innerText = carnes.length;
+    if (badgeHist) badgeHist.innerText = historicoCarnes.length;
+
+    if (btnAtivos && btnHist) {
+        btnAtivos.classList.toggle('ativa', abaTabelaAtual === 'ativos');
+        btnHist.classList.toggle('ativa-historico', abaTabelaAtual === 'historico');
+        btnHist.classList.toggle('ativa', false);
+    }
+}
+
+function alternarAbaTabela(aba) {
+    abaTabelaAtual = aba;
+    sincronizarEstadoAbas();
+    renderizarTabela();
+}
+
+// Exporta carnês ativos + histórico em JSON
+function exportarBackupJSON() {
+    carnes = JSON.parse(localStorage.getItem(STORAGE_KEY_CARNES)) || [];
+    historicoCarnes = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORICO)) || [];
+
+    const payload = {
+        sistema: 'Jackson iPhones - Gestão de Carnês',
+        versaoBackup: 1,
+        exportadoEm: new Date().toISOString(),
+        ativos: carnes,
+        historicoQuitados: historicoCarnes
+    };
+
+    const jsonString = JSON.stringify(payload, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+
+    const hoje = new Date().toISOString().split('T')[0];
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `jackson-iphones-backup-${hoje}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+// Importa backup JSON e restaura ativos + histórico
+function importarBackupJSON(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const dados = JSON.parse(e.target.result);
+
+            let novosAtivos = [];
+            let novoHistorico = [];
+
+            if (Array.isArray(dados)) {
+                novosAtivos = dados;
+            } else if (dados && typeof dados === 'object') {
+                novosAtivos = Array.isArray(dados.ativos) ? dados.ativos : [];
+                novoHistorico = Array.isArray(dados.historicoQuitados)
+                    ? dados.historicoQuitados
+                    : (Array.isArray(dados.historico) ? dados.historico : []);
+            } else {
+                throw new Error('Formato inválido');
+            }
+
+            const confirmar = confirm(
+                `Restaurar backup com ${novosAtivos.length} carnê(s) ativo(s) e ${novoHistorico.length} no histórico?\n` +
+                `Isso substituirá os dados atuais deste navegador.`
+            );
+            if (!confirmar) return;
+
+            carnes = novosAtivos;
+            historicoCarnes = novoHistorico.map(item => ({
+                ...item,
+                status: 'quitado'
+            }));
+
+            salvarEstadoLocal();
+            sincronizarEstadoAbas();
+            renderizarTabela();
+            alert('✅ Backup importado com sucesso!');
+        } catch (err) {
+            alert('❌ Arquivo JSON inválido ou corrompido.');
+        } finally {
+            event.target.value = '';
+        }
+    };
+
+    reader.readAsText(file);
+}
 
 // Função para formatar data DD/MM/YYYY
 function formatarDataBR(dataIso) {
@@ -149,12 +259,14 @@ function salvarVenda(e) {
     };
 
     carnes.unshift(novoCarne);
-    localStorage.setItem('jackson_carnes', JSON.stringify(carnes));
-    
+    salvarEstadoLocal();
+
     document.getElementById('form-venda').reset();
     document.getElementById('venda-data-inicio').value = new Date().toISOString().split('T')[0];
     calcularRestante();
 
+    abaTabelaAtual = 'ativos';
+    sincronizarEstadoAbas();
     renderizarTabela();
 
     alert('✅ Venda cadastrada com sucesso! O carnê inteligente foi gerado.');
@@ -177,47 +289,80 @@ function renderizarTabela() {
     const diaAtual = String(dataHojeObj.getDate()).padStart(2, '0');
     const dataIsoHoje = `${anoAtual}-${mesAtual}-${diaAtual}`;
 
-    carnes = JSON.parse(localStorage.getItem('jackson_carnes')) || [];
+    carnes = JSON.parse(localStorage.getItem(STORAGE_KEY_CARNES)) || [];
+    historicoCarnes = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORICO)) || [];
 
-    if (carnes.length === 0) {
+    carnes.forEach(item => {
+        totalJaRecebido += Number(item.totalPagoAcumulado || 0);
+
+        if (item.proximoVencimento) {
+            const [anoVenc, mesVenc] = item.proximoVencimento.split('-');
+
+            if (mesVenc === mesAtual && Number(anoVenc) === anoAtual) {
+                totalAReceberMes += Number(item.valorParcela || 0);
+            }
+
+            if (item.proximoVencimento === dataIsoHoje) {
+                item.status = 'hoje';
+                countHoje++;
+            } else if (item.proximoVencimento < dataIsoHoje) {
+                item.status = 'atrasado';
+            } else {
+                item.status = 'em_dia';
+            }
+        }
+    });
+
+    historicoCarnes.forEach(item => {
+        totalJaRecebido += Number(item.totalPagoAcumulado || 0);
+        item.status = 'quitado';
+    });
+
+    sincronizarEstadoAbas();
+
+    const listaExibicao = abaTabelaAtual === 'historico' ? historicoCarnes : carnes;
+
+    if (listaExibicao.length === 0) {
+        const msgVazia = abaTabelaAtual === 'historico'
+            ? 'Nenhum carnê quitado no histórico ainda.'
+            : 'Nenhum carnê cadastrado no momento. Cadastre uma nova venda acima.';
         tbody.innerHTML = `
             <tr>
                 <td colspan="6" class="text-center py-6 text-slate-500 italic">
-                    Nenhum carnê cadastrado no momento. Cadastre uma nova venda acima.
+                    ${msgVazia}
                 </td>
             </tr>`;
     } else {
-        carnes.forEach(item => {
-            totalJaRecebido += Number(item.totalPagoAcumulado || 0);
-
-            if (item.proximoVencimento) {
-                const [anoVenc, mesVenc] = item.proximoVencimento.split('-');
-                
-                if (mesVenc === mesAtual && Number(anoVenc) === anoAtual) {
-                    totalAReceberMes += Number(item.valorParcela || 0);
-                }
-
-                if (item.proximoVencimento === dataIsoHoje) {
-                    item.status = 'hoje';
-                    countHoje++;
-                } else if (item.proximoVencimento < dataIsoHoje) {
-                    item.status = 'atrasado';
-                } else {
-                    item.status = 'em_dia';
-                }
-            }
-
+        listaExibicao.forEach(item => {
             const tr = document.createElement('tr');
             tr.className = 'hover:bg-slate-800/30 transition';
 
             let badgeStatus = '';
-            if (item.status === 'hoje') {
+            if (item.status === 'quitado') {
+                badgeStatus = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center gap-1 w-fit"><i class="fa-solid fa-circle-check"></i> Quitado</span>`;
+            } else if (item.status === 'hoje') {
                 badgeStatus = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center gap-1 w-fit"><i class="fa-solid fa-clock"></i> Vence Hoje</span>`;
             } else if (item.status === 'atrasado') {
                 badgeStatus = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center gap-1 w-fit"><i class="fa-solid fa-triangle-exclamation"></i> Atrasado</span>`;
             } else {
                 badgeStatus = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center gap-1 w-fit"><i class="fa-solid fa-check"></i> Em Dia</span>`;
             }
+
+            const dataInfo = item.status === 'quitado' && item.quitadoEm
+                ? `<div class="text-emerald-400 font-mono text-[11px]">Quitado em ${formatarDataBR(item.quitadoEm)}</div>`
+                : `<div class="text-slate-200 font-mono font-medium">${formatarDataBR(item.proximoVencimento)}</div>
+                   <div class="text-slate-500 text-[10px]">${item.frequencia === 'mensal_1' ? 'Mensal' : 'Quinzenal'}</div>`;
+
+            const acoesHtml = item.status === 'quitado'
+                ? `<span class="text-[11px] text-emerald-400/90 italic">Arquivado</span>`
+                : `
+                    <button onclick="darBaixaParcela(${item.id})" title="Registrar Pagamento de Parcela ou Adiantamento" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition">
+                        <i class="fa-solid fa-money-bill-check text-cyan-400"></i> Baixar
+                    </button>
+                    <button onclick="abrirModalNotificacao(${item.id})" title="Enviar Cobrança via WhatsApp" class="px-2.5 py-1.5 rounded-lg bg-brand-whatsapp/20 hover:bg-brand-whatsapp/30 text-brand-whatsapp border border-brand-whatsapp/40 text-[11px] font-semibold transition">
+                        <i class="fa-brands fa-whatsapp"></i> WhatsApp
+                    </button>
+                `;
 
             tr.innerHTML = `
                 <td class="py-4 font-medium">
@@ -229,23 +374,17 @@ function renderizarTabela() {
                     <div class="text-slate-500 text-[10px] font-mono">ID/IMEI: ${item.imei}</div>
                 </td>
                 <td class="py-4">
-                    <div class="text-slate-200 font-semibold">${item.parcelaAtual}/${item.qtdParcelas}x de R$ ${Number(item.valorParcela || 0).toFixed(2)}</div>
+                    <div class="text-slate-200 font-semibold">${Math.min(item.parcelaAtual, item.qtdParcelas)}/${item.qtdParcelas}x de R$ ${Number(item.valorParcela || 0).toFixed(2)}</div>
                     <div class="text-slate-400 text-[10px]">Pago: R$ ${Number(item.totalPagoAcumulado || 0).toFixed(2)}</div>
                 </td>
                 <td class="py-4">
-                    <div class="text-slate-200 font-mono font-medium">${formatarDataBR(item.proximoVencimento)}</div>
-                    <div class="text-slate-500 text-[10px]">${item.frequencia === 'mensal_1' ? 'Mensal' : 'Quinzenal'}</div>
+                    ${dataInfo}
                 </td>
                 <td class="py-4">
                     ${badgeStatus}
                 </td>
                 <td class="py-4 text-right space-x-2">
-                    <button onclick="darBaixaParcela(${item.id})" title="Registrar Pagamento de Parcela ou Adiantamento" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition">
-                        <i class="fa-solid fa-money-bill-check text-cyan-400"></i> Baixar
-                    </button>
-                    <button onclick="abrirModalNotificacao(${item.id})" title="Enviar Cobrança via WhatsApp" class="px-2.5 py-1.5 rounded-lg bg-brand-whatsapp/20 hover:bg-brand-whatsapp/30 text-brand-whatsapp border border-brand-whatsapp/40 text-[11px] font-semibold transition">
-                        <i class="fa-brands fa-whatsapp"></i> WhatsApp
-                    </button>
+                    ${acoesHtml}
                 </td>
             `;
             tbody.appendChild(tr);
@@ -261,6 +400,8 @@ function renderizarTabela() {
     if (elMes) elMes.innerText = `R$ ${totalAReceberMes.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
     if (elPago) elPago.innerText = `R$ ${totalJaRecebido.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
     if (elAtivos) elAtivos.innerText = `${carnes.length} Cliente${carnes.length !== 1 ? 's' : ''}`;
+
+    filtrarTabela();
 }
 
 // Filtra elementos na tabela
@@ -272,11 +413,17 @@ function filtrarTabela() {
     const busca = buscaInput.value.toLowerCase();
     const filtro = filtroInput.value;
     const linhas = document.querySelectorAll('#tabela-carnes-body tr');
+    const baseLista = abaTabelaAtual === 'historico' ? historicoCarnes : carnes;
 
-    carnes.forEach((item, index) => {
-        const atendeBusca = item.cliente.toLowerCase().includes(busca) || item.imei.toLowerCase().includes(busca) || item.modelo.toLowerCase().includes(busca);
+    if (baseLista.length === 0) return;
+
+    baseLista.forEach((item, index) => {
+        const atendeBusca =
+            (item.cliente || '').toLowerCase().includes(busca) ||
+            (item.imei || '').toLowerCase().includes(busca) ||
+            (item.modelo || '').toLowerCase().includes(busca);
+
         let atendeFiltro = true;
-
         if (filtro !== 'todos') {
             atendeFiltro = (item.status === filtro);
         }
@@ -294,7 +441,7 @@ function darBaixaParcela(id) {
 
     const parcelasRestantes = item.qtdParcelas - item.parcelaAtual + 1;
     const inputQtd = prompt(`Quantas parcelas o cliente ${item.cliente} deseja pagar/adiantar agora?\n(Parcela atual: ${item.parcelaAtual}/${item.qtdParcelas})`, "1");
-    
+
     if (!inputQtd) return;
     const qtdPagar = parseInt(inputQtd);
 
@@ -316,9 +463,9 @@ function darBaixaParcela(id) {
 
         if (item.parcelaAtual <= item.qtdParcelas) {
             item.status = 'em_dia';
-            
+
             let d = new Date(item.proximoVencimento + 'T00:00:00');
-            
+
             if (item.frequencia === 'mensal_1') {
                 d.setMonth(d.getMonth() + qtdPagar);
             } else {
@@ -329,11 +476,20 @@ function darBaixaParcela(id) {
 
             alert(`✅ Adiantamento/Baixa de ${qtdPagar} parcela(s) confirmado! O carnê avançou para a Parcela ${item.parcelaAtual}/${item.qtdParcelas}. Próximo vencimento: ${formatarDataBR(item.proximoVencimento)}`);
         } else {
-            alert(`🎉 PARABÉNS! O cliente ${item.cliente} quitou todas as ${item.qtdParcelas} parcelas do iPhone com este adiantamento! Carnê Concluído!`);
+            const carneQuitado = {
+                ...item,
+                parcelaAtual: item.qtdParcelas,
+                status: 'quitado',
+                quitadoEm: new Date().toISOString().split('T')[0]
+            };
+
+            historicoCarnes.unshift(carneQuitado);
             carnes = carnes.filter(c => c.id !== id);
+
+            alert(`🎉 PARABÉNS! O cliente ${item.cliente} quitou todas as ${item.qtdParcelas} parcelas! O carnê foi movido para o Histórico (Quitados).`);
         }
 
-        localStorage.setItem('jackson_carnes', JSON.stringify(carnes));
+        salvarEstadoLocal();
         renderizarTabela();
     }
 }
@@ -355,7 +511,7 @@ function abrirModalNotificacao(id) {
         `Tenha um excelente dia! 👊✨`;
 
     document.getElementById('modal-mensagem-texto').innerText = textoMensagem;
-    
+
     const agora = new Date();
     document.getElementById('modal-mensagem-hora').innerText = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
 
@@ -373,7 +529,7 @@ function abrirWhatsAppManual() {
 
     const telefoneLimpo = clienteSelecionadoParaNotificacao.phone.replace(/\D/g, '');
     const primeiroNome = clienteSelecionadoParaNotificacao.cliente.split(' ')[0];
-    
+
     const textoMensagem = `Olá, *${primeiroNome}*! Tudo bem? 😊\n\n` +
         `Aqui é do *Jackson Iphones*! 📱\n\n` +
         `Passando só para lembrar com carinho que hoje vence a sua parcela (*${clienteSelecionadoParaNotificacao.parcelaAtual}/${clienteSelecionadoParaNotificacao.qtdParcelas}*) no valor de *R$ ${clienteSelecionadoParaNotificacao.valorParcela.toFixed(2)}*, referente ao seu *${clienteSelecionadoParaNotificacao.modelo}* (ID/IMEI: ${clienteSelecionadoParaNotificacao.imei}).\n\n` +
